@@ -47,7 +47,10 @@ fun LessonScreen(
     val completed = state.contentCompleted(lesson.id)
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Pelajaran $lessonNumber") },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            title = {
+                Text("Pelajaran $lessonNumber", style = MaterialTheme.typography.titleMedium)
+            },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Kembali ke daftar pelajaran")
@@ -127,15 +130,23 @@ fun LessonScreen(
         Surface(tonalElevation = 3.dp) {
             Row(
                 Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(onClick = { section-- }, enabled = section > 0) {
+                OutlinedButton(
+                    onClick = { section-- },
+                    enabled = section > 0,
+                    modifier = Modifier.weight(1f),
+                ) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Bagian sebelumnya")
+                    Text("Sebelumnya")
                 }
-                Button(onClick = { section++ }, enabled = section < sections.lastIndex) {
-                    Text("Bagian berikutnya")
+                Button(
+                    onClick = { section++ },
+                    enabled = section < sections.lastIndex,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Berikutnya")
                     Spacer(Modifier.width(6.dp))
                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, null)
                 }

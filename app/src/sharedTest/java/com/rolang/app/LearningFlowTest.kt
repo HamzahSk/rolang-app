@@ -30,7 +30,7 @@ class LearningFlowTest {
     @Test
     fun readSaveAndReviewAWordThroughTheInterface() {
         compose.waitUntil(30_000) {
-            compose.onAllNodesWithText("Lanjutkan kemajuan").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("home-content").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("nav-stories").performClick()
         scrollClick("stories-list", "Pasar pagi")
@@ -99,10 +99,10 @@ class LearningFlowTest {
         compose.onNodeWithTag("reader-content").performScrollToNode(hasTestTag("story-paragraph-2"))
         compose.onNodeWithTag("story-paragraph-2").assertIsDisplayed()
         compose.onNodeWithContentDescription("Kembali ke daftar cerita").performClick()
-        compose.onNodeWithText("Kosakata", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("nav-vocabulary").performClick()
         compose.onNodeWithTag("vocabulary-list").performScrollToNode(hasText("kailangan"))
         compose.onNodeWithText("kailangan").assertIsDisplayed()
-        compose.onNodeWithText("Tinjauan", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("nav-review").performClick()
         scrollClick("review-content", "Latih kata berikutnya")
         compose.onNodeWithTag("review-content").performScrollToIndex(0)
         compose.waitUntil(10_000) {
@@ -110,7 +110,8 @@ class LearningFlowTest {
         }
         scrollClick("review-content", "memerlukan")
         scrollClick("review-content", "Periksa jawaban")
-        compose.onNodeWithText("Jawaban diingat").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("review-content").performScrollToNode(hasText("Jawaban diingat"))
+        compose.onNodeWithText("Jawaban diingat").assertIsDisplayed()
         scrollClick("review-content", "Baik · 1 hari")
         compose.onNodeWithTag("review-content").performScrollToIndex(0)
         compose.waitUntil(10_000) {
@@ -120,7 +121,7 @@ class LearningFlowTest {
             .onNodeWithTag("review-content")
             .performScrollToNode(hasText("Semua tinjauan selesai"))
         compose.onNodeWithText("Semua tinjauan selesai").assertIsDisplayed()
-        compose.onNodeWithText("Profil", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("nav-profile").performClick()
         compose
             .onNodeWithTag("profile-content")
             .performScrollToNode(hasText("Pelajaran selesai: 0 · Cerita selesai: 0"))

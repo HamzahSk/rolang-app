@@ -32,14 +32,17 @@ fun ReviewScreen(
     BackHandler(quiz != null) { exit() }
     LazyColumn(
         modifier = Modifier.testTag("review-content"),
-        contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
-            SectionTitle("Kuatkan ingatan kata", "Latihan singkat membantu mengingat lebih lama.")
+            SectionTitle(
+                "Sedikit latihan, makin ingat",
+                "Tinjauan mengikuti jadwal kata yang kamu simpan.",
+            )
         }
-        item { PronunciationAvailabilityNotice() }
         if (quiz == null) {
+            item { PronunciationAvailabilityNotice() }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatTile("${due.size}", "Siap ditinjau", Modifier.weight(1f))
@@ -182,24 +185,26 @@ fun ReviewScreen(
                     )
                 }
                 item {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        PronunciationButton(
-                            quiz.word.word,
-                            "flashcard-word-${quiz.word.id}",
-                            quiz.word.word,
-                        )
-                        Text("Dengarkan kata")
-                        PronunciationButton(
-                            quiz.word.example,
-                            "flashcard-example-${quiz.word.id}",
-                            "contoh ${quiz.word.word}",
-                        )
-                        Text("Dengarkan contoh")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            PronunciationButton(
+                                quiz.word.word,
+                                "flashcard-word-${quiz.word.id}",
+                                quiz.word.word,
+                            )
+                            Text("Dengarkan kata")
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            PronunciationButton(
+                                quiz.word.example,
+                                "flashcard-example-${quiz.word.id}",
+                                "contoh ${quiz.word.word}",
+                            )
+                            Text("Dengarkan contoh")
+                        }
                     }
                 }
+
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
@@ -228,6 +233,7 @@ fun ReviewScreen(
                 }
             }
             item { TextButton(onClick = exit, enabled = !busy) { Text("Keluar dari latihan") } }
+            item { PronunciationAvailabilityNotice() }
         }
     }
 }

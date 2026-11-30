@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -24,18 +26,23 @@ import androidx.navigation.compose.*
 import com.rolang.app.LearningViewModel
 import com.rolang.app.speech.PronunciationAvailability
 
-private data class Destination(val route: String, val title: String, val icon: ImageVector)
+private data class Destination(
+    val route: String,
+    val title: String,
+    val icon: ImageVector,
+    val label: String = title,
+)
 
 private val destinations =
     listOf(
         Destination("home", "Beranda", Icons.Outlined.Home),
-        Destination("lessons", "Pelajaran", Icons.Outlined.School),
+        Destination("lessons", "Pelajaran", Icons.Outlined.School, "Belajar"),
         Destination("stories", "Cerita", Icons.AutoMirrored.Outlined.MenuBook),
-        Destination("vocabulary", "Kosakata", Icons.Outlined.Bookmarks),
-        Destination("review", "Tinjauan", Icons.Outlined.AutoAwesome),
-        Destination("profile", "Profil", Icons.Outlined.PersonOutline),
+        Destination("vocabulary", "Kosakata", Icons.Outlined.Bookmarks, "Kata"),
+        Destination("review", "Tinjauan", Icons.Outlined.AutoAwesome, "Latihan"),
     )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoLangApp(viewModel: LearningViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -88,21 +95,107 @@ fun RoLangApp(viewModel: LearningViewModel) {
         LocalPronunciationController provides viewModel.pronunciation,
     ) {
         RoLangTheme(state.preferences.dark) {
+            val focused = route.startsWith("reader") || route.startsWith("lesson/")
             Scaffold(
+                topBar = {
+                    if (!focused) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            TopAppBar(
+                                modifier = Modifier.widthIn(max = 760.dp),
+                                title = {
+                                    Text(
+                                        if (route == "home") "Ro-Lang"
+                                        else if (route == "profile") "Profil"
+                                        else
+                                            destinations
+                                                .firstOrNull { it.route == route }
+                                                ?.title
+                                                .orEmpty(),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                navigationIcon = {
+                                    if (route == "profile")
+                                        IconButton(onClick = { nav.popBackStack() }) {
+                                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Kembali")
+                                        }
+                                },
+                                actions = {
+                                    if (route in listOf("home", "lessons", "stories"))
+                                        IconButton(
+                                            onClick = viewModel::refreshCatalog,
+                                            enabled = state.ready && !state.catalogLoading,
+                                        ) {
+                                            Icon(Icons.Outlined.Refresh, "Perbarui pustaka")
+                                        }
+                                    if (route != "profile")
+                                        IconButton(
+                                            onClick = {
+                                                nav.navigate("profile") { launchSingleTop = true }
+                                            },
+                                            enabled = state.ready && state.error == null,
+                                            modifier = Modifier.testTag("nav-profile"),
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.PersonOutline,
+                                                "Profil dan pengaturan",
+                                            )
+                                        }
+                                },
+                                colors =
+                                    TopAppBarDefaults.topAppBarColors(
+                                        containerColor = MaterialTheme.colorScheme.background
+                                    ),
+                            )
+                        }
+                    }
+                },
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    if (!route.startsWith("reader") && !route.startsWith("lesson/"))
-                        NavigationBar {
-                            destinations.forEach { item ->
-                                NavigationBarItem(
-                                    selected = route == item.route,
-                                    onClick = { navigate(item.route) },
-                                    modifier = Modifier.testTag("nav-${item.route}"),
-                                    icon = { Icon(item.icon, contentDescription = null) },
-                                    label = { Text(item.title) },
-                                )
+                    if (!focused && route != "profile") {
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                NavigationBar(
+                                    modifier = Modifier.widthIn(max = 600.dp),
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    tonalElevation = 0.dp,
+                                ) {
+                                    destinations.forEach { item ->
+                                        NavigationBarItem(
+                                            selected = route == item.route,
+                                            enabled = state.ready && state.error == null,
+                                            onClick = { navigate(item.route) },
+                                            modifier = Modifier.testTag("nav-${item.route}"),
+                                            icon = {
+                                                BadgedBox(
+                                                    badge = {
+                                                        if (
+                                                            item.route == "review" &&
+                                                                state.due(now).isNotEmpty()
+                                                        )
+                                                            Badge { Text("${state.due(now).size}") }
+                                                    }
+                                                ) {
+                                                    Icon(item.icon, contentDescription = null)
+                                                }
+                                            },
+                                            label = {
+                                                Text(
+                                                    item.label,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
+                    }
                 },
             ) { padding ->
                 Box(
@@ -126,7 +219,7 @@ fun RoLangApp(viewModel: LearningViewModel) {
                         NavHost(
                             nav,
                             startDestination = "home",
-                            modifier = Modifier.widthIn(max = 960.dp).fillMaxSize(),
+                            modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
                             enterTransition = { fadeIn() },
                             exitTransition = { fadeOut() },
                         ) {

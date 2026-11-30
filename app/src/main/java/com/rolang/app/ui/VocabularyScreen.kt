@@ -43,7 +43,7 @@ fun VocabularyScreen(
         }
     LazyColumn(
         modifier = Modifier.testTag("vocabulary-list"),
-        contentPadding = PaddingValues(24.dp),
+        contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -71,10 +71,7 @@ fun VocabularyScreen(
                         FilterChip(filter == item, { filter = item }, label = { Text(item) })
                     }
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kelompokkan", style = MaterialTheme.typography.labelLarge)
                     listOf("Cerita", "Kategori").forEach { item ->
                         FilterChip(group == item, { group = item }, label = { Text(item) })
@@ -149,7 +146,7 @@ fun VocabularyScreen(
     if (selected != null)
         ModalBottomSheet(onDismissRequest = { selectedId = null }) {
             LazyColumn(
-                contentPadding = PaddingValues(24.dp),
+                contentPadding = PaddingValues(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item {
@@ -175,7 +172,9 @@ fun VocabularyScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            DetailSection("Contoh", selected.example)
+                            Column(Modifier.weight(1f)) {
+                                DetailSection("Contoh", selected.example)
+                            }
                             PronunciationButton(
                                 selected.example,
                                 "vocabulary-example-${selected.id}",

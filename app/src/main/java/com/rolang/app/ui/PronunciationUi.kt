@@ -137,6 +137,7 @@ fun PronunciationSequenceControls(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PronunciationAvailabilityNotice(modifier: Modifier = Modifier) {
     val state = LocalPronunciationState.current
@@ -155,7 +156,10 @@ fun PronunciationAvailabilityNotice(modifier: Modifier = Modifier) {
                 Text("Suara Filipino belum siap", style = MaterialTheme.typography.titleMedium)
             }
             Text(state.message, style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 TextButton(onClick = controller::openVoiceDataSettings) {
                     Text("Buka pengaturan suara")
                 }
@@ -165,19 +169,27 @@ fun PronunciationAvailabilityNotice(modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PronunciationSettingsCard() {
     val state = LocalPronunciationState.current
     val controller = LocalPronunciationController.current
-    Card {
+    Card(
+        colors =
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
         Column(
-            Modifier.fillMaxWidth().padding(24.dp),
+            Modifier.fillMaxWidth().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.SettingsVoice, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))
-                Text("Pelafalan Tagalog", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Pelafalan Tagalog",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
             Text(state.message, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.ready) {
@@ -211,7 +223,10 @@ fun PronunciationSettingsCard() {
                 )
                 Slider(state.pitch, controller::setPitch, valueRange = 0.8f..1.2f, steps = 3)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 if (state.ready) {
                     OutlinedButton(onClick = controller::stop, enabled = state.speaking) {
                         Text("Hentikan")

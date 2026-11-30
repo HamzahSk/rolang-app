@@ -16,12 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rolang.app.LearningState
 import com.rolang.app.LearningViewModel
 import com.rolang.app.data.Story
 import com.rolang.app.domain.Level
+import java.time.Instant
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 private fun moduleTitle(id: String) =
@@ -61,49 +63,32 @@ fun HomeScreen(
         state.courseWords.count {
             !it.mastered && it.dueAt in (now + 1)..(now + TimeUnit.DAYS.toMillis(7))
         }
-    val dayStart = now - now % TimeUnit.DAYS.toMillis(1)
+    val dayStart =
+        Instant.ofEpochMilli(now)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+            .atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
     val activity =
         state.courseReviews.count { it.reviewedAt >= dayStart } +
             state.courseResults.count { it.updatedAt >= dayStart }
     LazyColumn(
+        modifier = Modifier.testTag("home-content"),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        "Ro-Lang",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        "Indonesia → Tagalog · A1",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                AssistChip(
-                    onClick = {},
-                    label = {
-                        Text(
-                            "${state.downloads.count { it.status == "COMPLETE" }} pelajaran luring"
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Outlined.OfflinePin, null, Modifier.size(18.dp)) },
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "Indonesia → Tagalog · A1",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
                 )
+                Text("Belajar dengan ritmemu", style = MaterialTheme.typography.headlineMedium)
             }
         }
-        item { LibraryStatus(state, null) }
-        item {
-            SectionTitle(
-                "Lanjutkan kemajuan",
-                "Langkah berikutnya yang jelas beserta latihan membaca.",
-            )
-        }
+        if (state.catalogLoading || state.catalogError != null) item { LibraryStatus(state, null) }
         nextLesson?.let { lesson ->
             item {
                 val unitNumber = lessonItems.map { it.family }.distinct().indexOf(lesson.family) + 1
@@ -125,14 +110,18 @@ fun HomeScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("LANJUTKAN BELAJAR", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                if (completedLessons == lessonItems.size) "Ulangi pelajaran"
+                                else "Langkah berikutnya",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
                         Text(
                             lesson.title(prefs.native),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.titleLarge,
                         )
                         Text(
-                            "Unit $unitNumber · ${lesson.unitTitle(prefs.native).ifBlank { moduleTitle(lesson.family) }} · Pelajaran berikutnya",
+                            "Unit $unitNumber · ${lesson.unitTitle(prefs.native).ifBlank { moduleTitle(lesson.family) }}",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         LinearProgressIndicator(
@@ -144,19 +133,33 @@ fun HomeScreen(
                         )
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("$completedLessons dari ${lessonItems.size} pelajaran")
                             Text(
-                                "Lanjutkan",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
+                                "$completedLessons dari ${lessonItems.size} pelajaran",
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowForward,
+                                "Buka pelajaran",
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
                 }
             }
         }
+        if (lessonItems.isEmpty())
+            item {
+                InfoCard(
+                    "Ruang belajar sedang disiapkan",
+                    "Buka pelajaran untuk memuat pustaka atau coba cerita yang tersedia.",
+                    "Buka pelajaran",
+                    lessons,
+                )
+            }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile("$completedLessons/${lessonItems.size}", "Pelajaran", Modifier.weight(1f))
@@ -184,10 +187,21 @@ fun HomeScreen(
                     Text("Jadwal tinjauan", style = MaterialTheme.typography.titleLarge)
                     Text(
                         if (due > 0) "$due siap sekarang · $upcoming minggu ini"
-                        else "Semua selesai · $upcoming minggu ini"
+                        else if (state.courseWords.isEmpty())
+                            "Belum ada kata tersimpan. Mulai dari satu cerita."
+                        else "Tidak ada tinjauan saat ini · $upcoming minggu ini"
                     )
-                    Button(onClick = if (due > 0) review else lessons, Modifier.fillMaxWidth()) {
-                        Text(if (due > 0) "Tinjau kosakata" else "Lihat pelajaran")
+                    Button(
+                        onClick =
+                            if (due > 0) review
+                            else if (state.courseWords.isEmpty()) stories else lessons,
+                        Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (due > 0) "Tinjau $due kata"
+                            else if (state.courseWords.isEmpty()) "Temukan kata di cerita"
+                            else "Lihat pelajaran"
+                        )
                     }
                 }
             }
@@ -254,10 +268,10 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(18.dp),
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 value,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(label, style = MaterialTheme.typography.bodyMedium)
@@ -279,37 +293,50 @@ fun LessonsScreen(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { LibraryStatus(state, viewModel) }
+        if (state.catalogLoading || state.catalogError != null || state.stories.isEmpty())
+            item { LibraryStatus(state, viewModel) }
         lessons.firstOrNull()?.let { course ->
             item {
-                Card(
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        )
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        course.courseTitle(state.preferences.native).ifBlank {
+                            "Elementary Tagalog 1"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        "${groups.size} unit · ${lessons.size} pelajaran · ${completed.size} selesai",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    var showDescription by rememberSaveable { mutableStateOf(false) }
+                    TextButton(
+                        onClick = { showDescription = !showDescription },
+                        contentPadding = PaddingValues(0.dp),
                     ) {
-                        Text(
-                            course.courseTitle(state.preferences.native).ifBlank {
-                                "Elementary Tagalog 1"
-                            },
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                        Text(
-                            course.courseDescription(state.preferences.native),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Text(
-                            "8 unit · ${lessons.size} pelajaran · Indonesia → Tagalog",
-                            style = MaterialTheme.typography.labelLarge,
+                        Text(if (showDescription) "Tutup ringkasan kursus" else "Tentang kursus")
+                        Icon(
+                            if (showDescription) Icons.Outlined.ExpandLess
+                            else Icons.Outlined.ExpandMore,
+                            null,
                         )
                     }
+                    if (showDescription)
+                        Text(
+                            course.courseDescription(state.preferences.native),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                 }
             }
         }
+        if (lessons.isEmpty() && !state.catalogLoading)
+            item {
+                InfoCard(
+                    "Pelajaran belum tersedia",
+                    "Perbarui pustaka saat tersambung ke internet. Materi yang sudah tersimpan tetap dapat dibaca.",
+                )
+            }
+
         item {
             LinearProgressIndicator(
                 progress = {
@@ -404,11 +431,14 @@ private fun LessonCard(
                     lesson.title(state.preferences.native),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(
-                    lesson.summary(state.preferences.native),
-                    maxLines = 2,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                val summary = lesson.summary(state.preferences.native)
+                if (summary.isNotBlank() && summary != lesson.title(state.preferences.native))
+                    Text(
+                        summary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 when {
                     result != null ->
                         Text(
@@ -441,13 +471,13 @@ fun StoriesScreen(
     viewModel: LearningViewModel? = null,
     read: (String) -> Unit,
 ) {
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     var savedOnly by rememberSaveable { mutableStateOf(false) }
     var format by rememberSaveable { mutableStateOf("Semua format") }
     var topic by rememberSaveable { mutableStateOf("Semua topik") }
     var level by rememberSaveable { mutableStateOf("Semua tingkat") }
     var query by rememberSaveable { mutableStateOf("") }
     val stories = state.readingStories
-    val bookOne = stories.filter { it.collectionId == "4000-essential-english-words-book-1" }
     val formats = listOf("Semua format") + stories.map { it.kind.label }.distinct()
     val topics = listOf("Semua topik") + stories.map { it.category }.distinct()
     val levels = listOf("Semua tingkat") + stories.map { it.level.label }.distinct()
@@ -465,49 +495,8 @@ fun StoriesScreen(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item { LibraryStatus(state, viewModel) }
-        item {
-            FilterChip(
-                savedOnly,
-                { savedOnly = !savedOnly },
-                label = { Text("Ditandai") },
-                leadingIcon = {
-                    Icon(
-                        if (savedOnly) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                        null,
-                    )
-                },
-            )
-        }
-        item { SectionTitle("Cerita", "Latihan membaca mandiri berdasarkan tingkat dan topik.") }
-        bookOne.firstOrNull()?.let { collection ->
-            item {
-                Card(
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        )
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            collection.courseTitle(state.preferences.native),
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            collection.courseDescription(state.preferences.native),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Text(
-                            "${bookOne.size} cerita · urutan asli Buku 1",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
-            }
-        }
+        if (state.catalogLoading || state.catalogError != null || state.stories.isEmpty())
+            item { LibraryStatus(state, viewModel) }
         item {
             OutlinedTextField(
                 query,
@@ -518,9 +507,55 @@ fun StoriesScreen(
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
             )
         }
-        item { FilterGroup("Tingkat", levels, level) { level = it } }
-        item { FilterGroup("Format", formats, format) { format = it } }
-        item { FilterGroup("Topik", topics, topic) { topic = it } }
+        item {
+            val activeFilters =
+                listOf(level != "Semua tingkat", format != "Semua format", topic != "Semua topik")
+                    .count { it }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                FilterChip(
+                    savedOnly,
+                    { savedOnly = !savedOnly },
+                    label = { Text("Ditandai") },
+                    leadingIcon = {
+                        Icon(
+                            if (savedOnly) Icons.Outlined.Bookmark
+                            else Icons.Outlined.BookmarkBorder,
+                            null,
+                        )
+                    },
+                )
+                TextButton(onClick = { showFilters = !showFilters }) {
+                    Icon(Icons.Outlined.Tune, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (activeFilters > 0) "Filter · $activeFilters" else "Filter")
+                    Icon(
+                        if (showFilters) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        null,
+                    )
+                }
+            }
+        }
+        if (showFilters) {
+            item { FilterGroup("Tingkat", levels, level) { level = it } }
+            item { FilterGroup("Format", formats, format) { format = it } }
+            item { FilterGroup("Topik", topics, topic) { topic = it } }
+            item {
+                TextButton(
+                    onClick = {
+                        level = "Semua tingkat"
+                        format = "Semua format"
+                        topic = "Semua topik"
+                        savedOnly = false
+                        query = ""
+                    }
+                ) {
+                    Text("Reset pencarian dan filter")
+                }
+            }
+        }
         item {
             Text(
                 "${filtered.size} bacaan",
@@ -575,19 +610,26 @@ fun StoryCard(
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            StoryIllustration(
-                story,
-                viewModel,
-                Modifier.fillMaxWidth().height(150.dp).padding(top = 12.dp),
-                ContentScale.Fit,
-            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                StoryIllustration(
+                    story,
+                    viewModel,
+                    Modifier.fillMaxWidth()
+                        .height(if (maxWidth < 320.dp) 100.dp else 150.dp)
+                        .padding(top = 12.dp),
+                    ContentScale.Fit,
+                )
+            }
             Column(
                 Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        "${story.kind.label.uppercase()} · ${story.category.uppercase()}",
+                        "${story.kind.label} · ${story.category}",
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -607,10 +649,17 @@ fun StoryCard(
                         }
                     }
                 }
-                Text(
-                    story.title(state.preferences.native),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        story.title(state.preferences.native),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Baca cerita")
+                }
                 Text(
                     story.summary(state.preferences.native),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -9,6 +9,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.rolang.app.LearningState
 import com.rolang.app.diagnostics.DiagnosticLogger
@@ -42,12 +44,10 @@ fun ProfileScreen(
     }
     LazyColumn(
         modifier = Modifier.testTag("profile-content"),
-        contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item {
-            SectionTitle("Perjalanan belajar", "Langkah kecil membentuk kemajuan yang bertahan.")
-        }
+        item { SectionTitle("Perjalananmu", "Kemajuan kecil, setiap hari.") }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile("$streak", "Hari beruntun", Modifier.weight(1f))
@@ -60,7 +60,12 @@ fun ProfileScreen(
             }
         }
         item {
-            Card {
+            Card(
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+            ) {
                 Column(
                     Modifier.fillMaxWidth().padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -109,7 +114,11 @@ fun ProfileScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Tampilan gelap")
-                    Switch(checked = prefs.dark, onCheckedChange = dark)
+                    Switch(
+                        checked = prefs.dark,
+                        onCheckedChange = dark,
+                        modifier = Modifier.semantics { contentDescription = "Tampilan gelap" },
+                    )
                 }
             }
         }
@@ -127,7 +136,10 @@ fun ProfileScreen(
 @Composable
 fun DiagnosticLogCard() {
     val context = LocalContext.current
-    Card {
+    Card(
+        colors =
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
         Column(
             Modifier.fillMaxWidth().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
