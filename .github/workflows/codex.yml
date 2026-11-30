@@ -107,6 +107,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install oil-ui skill for Codex
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npx --yes skills add oil-oil/oil-ui --agent codex --yes
+
       - name: Install Codex CLI
         shell: bash
         run: |
@@ -136,6 +142,7 @@ jobs:
 
           cat > "$CODEX_HOME/config.toml" <<'EOF'
           model = "gpt-6.1-sol"
+          model_reasoning_effort = "medium"
           model_provider = "agentrouter"
 
           [model_providers.agentrouter]
