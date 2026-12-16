@@ -47,9 +47,7 @@ fun LessonScreen(
     // Content can be refreshed with a different section count while this screen is alive.
     // Keep the saved selection inside the current lesson's valid range.
     val selectedSection = section.coerceIn(0, (sections.size - 1).coerceAtLeast(0))
-    LaunchedEffect(selectedSection) {
-        if (section != selectedSection) section = selectedSection
-    }
+    LaunchedEffect(selectedSection) { if (section != selectedSection) section = selectedSection }
     val completed = state.contentCompleted(lesson.id)
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -78,8 +76,11 @@ fun LessonScreen(
             return@Column
         }
         LessonSectionNavigator(sections, selectedSection) { section = it }
-        AnimatedContent(selectedSection, modifier = Modifier.weight(1f), label = "textbook-section") { page
-            ->
+        AnimatedContent(
+            selectedSection,
+            modifier = Modifier.weight(1f),
+            label = "textbook-section",
+        ) { page ->
             val current = sections[page]
             LazyColumn(
                 contentPadding = PaddingValues(20.dp),
@@ -515,7 +516,9 @@ private fun ExerciseBlockCard(
                 Text(exerciseRoleLabel(block.role), style = MaterialTheme.typography.labelLarge)
             }
             if (block.role != "answer" || answerVisible) {
-                block.text?.let { LessonTextContent(it, "${lesson.id}-${section.id}-$index-exercise") }
+                block.text?.let {
+                    LessonTextContent(it, "${lesson.id}-${section.id}-$index-exercise")
+                }
                 if (block.rows.isNotEmpty())
                     LessonRows(block.rows, "${lesson.id}-${section.id}-$index-worksheet")
             } else {

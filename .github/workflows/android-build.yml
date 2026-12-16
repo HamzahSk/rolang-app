@@ -74,15 +74,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.run_spotless_apply
         run: ./gradlew --no-daemon --stacktrace spotlessApply
 
-      - name: Report formatted lesson diff (temporary)
-        if: github.event_name == 'workflow_dispatch' && inputs.run_spotless_apply
-        run: |
-          diff="$(git diff -- app/src/main/java/com/rolang/app/ui/LessonScreen.kt)"
-          if [[ -n "$diff" ]]; then
-            encoded="$(printf '%s' "$diff" | base64 -w0)"
-            echo "::notice file=app/src/main/java/com/rolang/app/ui/LessonScreen.kt,title=Spotless formatted lesson diff base64::$encoded"
-          fi
-
       - name: Spotless Check, Unit Test, and Lint
         run: |
           ./gradlew --no-daemon --stacktrace \
