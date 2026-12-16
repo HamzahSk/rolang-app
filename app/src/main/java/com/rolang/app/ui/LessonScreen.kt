@@ -44,6 +44,10 @@ fun LessonScreen(
 ) {
     val sections = lesson.lessonSections
     var section by rememberSaveable(lesson.id) { mutableIntStateOf(0) }
+    // Content can be refreshed with a different section count while this screen is alive.
+    // Keep the saved selection inside the current lesson's valid range.
+    val selectedSection = section.coerceIn(0, (sections.size - 1).coerceAtLeast(0))
+    LaunchedEffect(selectedSection) { if (section != selectedSection) section = selectedSection }
     val completed = state.contentCompleted(lesson.id)
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -71,9 +75,12 @@ fun LessonScreen(
             }
             return@Column
         }
-        LessonSectionNavigator(sections, section) { section = it }
-        AnimatedContent(section, modifier = Modifier.weight(1f), label = "textbook-section") { page
-            ->
+        LessonSectionNavigator(sections, selectedSection) { section = it }
+        AnimatedContent(
+            selectedSection,
+            modifier = Modifier.weight(1f),
+            label = "textbook-section",
+        ) { page ->
             val current = sections[page]
             LazyColumn(
                 contentPadding = PaddingValues(20.dp),
@@ -83,7 +90,15 @@ fun LessonScreen(
                 if (page == 0) item { LessonHeader(lesson, state, viewModel) }
                 item { SectionHeader(current) }
                 itemsIndexed(current.blocks) { index, block ->
-                    LessonBlockCard(lesson, current, block, index, viewModel)
+                    // The source book's long table of contents is redundant with the
+                    // section navigator and otherwise pushes lesson content far below.
+                    val isRedundantOutline =
+                        current.type == LessonSectionType.INTRODUCTION &&
+                            block.type == "list" &&
+                            block.style == "outline"
+                    if (!isRedundantOutline) {
+                        LessonBlockCard(lesson, current, block, index, viewModel)
+                    }
                 }
                 if (page == sections.lastIndex)
                     item {
@@ -133,8 +148,8 @@ fun LessonScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(
-                    onClick = { section-- },
-                    enabled = section > 0,
+                    onClick = { section = (selectedSection - 1).coerceAtLeast(0) },
+                    enabled = selectedSection > 0,
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, null)
@@ -142,8 +157,8 @@ fun LessonScreen(
                     Text("Sebelumnya")
                 }
                 Button(
-                    onClick = { section++ },
-                    enabled = section < sections.lastIndex,
+                    onClick = { section = (selectedSection + 1).coerceAtMost(sections.lastIndex) },
+                    enabled = selectedSection < sections.lastIndex,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("Berikutnya")
@@ -473,6 +488,8 @@ private fun ExerciseBlockCard(
     index: Int,
 ) {
     var response by rememberSaveable(lesson.id, section.id, index) { mutableStateOf("") }
+    var answerVisible by
+        rememberSaveable(lesson.id, section.id, index, "answer") { mutableStateOf(false) }
     val container =
         when (block.role) {
             "answer" -> MaterialTheme.colorScheme.tertiaryContainer
@@ -498,9 +515,20 @@ private fun ExerciseBlockCard(
                 Spacer(Modifier.width(8.dp))
                 Text(exerciseRoleLabel(block.role), style = MaterialTheme.typography.labelLarge)
             }
-            block.text?.let { LessonTextContent(it, "${lesson.id}-${section.id}-$index-exercise") }
-            if (block.rows.isNotEmpty())
-                LessonRows(block.rows, "${lesson.id}-${section.id}-$index-worksheet")
+            if (block.role != "answer" || answerVisible) {
+                block.text?.let {
+                    LessonTextContent(it, "${lesson.id}-${section.id}-$index-exercise")
+                }
+                if (block.rows.isNotEmpty())
+                    LessonRows(block.rows, "${lesson.id}-${section.id}-$index-worksheet")
+            } else {
+                Text("Coba jawab terlebih dahulu sebelum melihat kunci jawaban.")
+                TextButton(onClick = { answerVisible = true }) {
+                    Icon(Icons.Outlined.Visibility, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Tampilkan jawaban")
+                }
+            }
             if (block.role == "question")
                 OutlinedTextField(
                     value = response,
