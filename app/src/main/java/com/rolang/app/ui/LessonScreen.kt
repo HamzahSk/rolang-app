@@ -487,7 +487,8 @@ private fun ExerciseBlockCard(
     index: Int,
 ) {
     var response by rememberSaveable(lesson.id, section.id, index) { mutableStateOf("") }
-    var answerVisible by rememberSaveable(lesson.id, section.id, index, "answer") { mutableStateOf(false) }
+    var answerVisible by
+        rememberSaveable(lesson.id, section.id, index, "answer") { mutableStateOf(false) }
     val container =
         when (block.role) {
             "answer" -> MaterialTheme.colorScheme.tertiaryContainer
